@@ -161,7 +161,7 @@ class AIService:
         elif self._is_valid_key(gemini_key):
             self.api_key = gemini_key
             self.base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
-            self.model = getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
+            self.model = getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
             self.provider = "gemini"
         else:
             self.api_key = ""
@@ -197,6 +197,26 @@ class AIService:
             headers["HTTP-Referer"] = settings.FRONTEND_URL
             headers["X-Title"] = "EcoVision AI Assistant"
         return headers
+
+    async def _post_chat_completions(self, payload: Dict[str, Any]) -> httpx.Response:
+        response = await self.client.post(
+            f"{self.base_url}/chat/completions",
+            headers=self._get_headers(),
+            json=payload,
+        )
+        if self.provider == "gemini" and response.status_code in (404, 429, 503):
+            for alt_model in ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest"):
+                if alt_model == payload.get("model"):
+                    continue
+                retry_payload = {**payload, "model": alt_model}
+                retry_resp = await self.client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=self._get_headers(),
+                    json=retry_payload,
+                )
+                if retry_resp.status_code == 200:
+                    return retry_resp
+        return response
 
     def get_status(self) -> Dict[str, Any]:
         yolo_loaded = yolo_service._model is not None
@@ -776,11 +796,7 @@ class AIService:
             }
 
             try:
-                response = await self.client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=self._get_headers(),
-                    json=payload,
-                )
+                response = await self._post_chat_completions(payload)
                 if response.status_code == 200:
                     data = response.json()
                     choices = data.get("choices", [])
@@ -831,11 +847,7 @@ class AIService:
             }
 
             try:
-                response = await self.client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=self._get_headers(),
-                    json=payload,
-                )
+                response = await self._post_chat_completions(payload)
                 if response.status_code == 200:
                     data = response.json()
                     choices = data.get("choices", [])
