@@ -93,9 +93,13 @@ export default function RegisterPage() {
 
   const onSubmit = async (data: FormData) => {
     try {
-      await authApi.register(data)
+      await authApi.register({
+        ...data,
+        email: data.email.trim().toLowerCase(),
+        username: data.username.trim().toLowerCase(),
+      })
       toast.success('Account created successfully. Please log in to continue.')
-      router.push('/login')
+      router.push('/login?role=citizen')
     } catch (err: any) {
       if (!err?._toastShown) {
         const errorMsg = extractErrorMessage(err, 'Registration failed. Email or username may already exist.')
@@ -105,16 +109,7 @@ export default function RegisterPage() {
   }
 
   const handleSocialRegister = (provider: 'google' | 'apple') => {
-    setSocialLoading(provider)
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
-    const targetUrl = provider === 'google'
-      ? `https://accounts.google.com/o/oauth2/v2/auth?client_id=729104820194-ecovision.apps.googleusercontent.com&redirect_uri=${encodeURIComponent(`${origin}/auth/callback/google`)}&response_type=code&scope=openid%20email%20profile&prompt=select_account&state=user`
-      : `https://appleid.apple.com/auth/authorize?client_id=com.ecovision.ai.service&redirect_uri=${encodeURIComponent(`${origin}/auth/callback/apple`)}&response_type=code%20id_token&response_mode=form_post&scope=name%20email&state=user`
-
-    const popup = window.open(targetUrl, `Sign in with ${provider === 'google' ? 'Google' : 'Apple'}`, 'width=600,height=700,top=100,left=100')
-    if (!popup || popup.closed || typeof popup.closed === 'undefined') {
-      window.location.href = targetUrl
-    }
+    setSocialModalProvider(provider)
   }
 
   return (

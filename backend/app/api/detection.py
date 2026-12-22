@@ -353,7 +353,11 @@ async def detect_image(
 
     if current_user:
         await _update_user_stats(current_user, detection, db)
-        await db.flush()
+
+    await db.commit()
+    await db.refresh(detection)
+
+    if current_user:
         await db.refresh(current_user)
 
         payload = {
@@ -549,7 +553,7 @@ async def delete_detection(
     if detection.user_id != current_user.id and current_user.role.value != "admin":
         raise HTTPException(status_code=403, detail="Not authorized")
     await db.delete(detection)
-    await db.flush()
+    await db.commit()
     return {"message": "Detection deleted successfully"}
 
 
@@ -574,7 +578,7 @@ async def submit_feedback(
         comment=feedback.comment,
     )
     db.add(fb)
-    await db.flush()
+    await db.commit()
     return {"message": "Feedback submitted. Thank you for helping improve accuracy!"}
 
 

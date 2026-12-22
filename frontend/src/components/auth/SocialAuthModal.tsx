@@ -102,8 +102,10 @@ export default function SocialAuthModal({ isOpen, onClose, provider, expectedRol
       } else {
         router.push('/dashboard')
       }
-    } catch {
-      toast.error(`Failed to sign in with ${provider === 'google' ? 'Google' : 'Apple'}.`)
+    } catch (err: any) {
+      if (!err?._toastShown) {
+        toast.error(`Failed to sign in with ${provider === 'google' ? 'Google' : 'Apple'}.`)
+      }
     } finally {
       setAuthenticating(false)
     }

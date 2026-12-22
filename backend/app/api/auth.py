@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from datetime import datetime
 import asyncio
 import uuid
@@ -28,17 +28,18 @@ async def register(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(User).where(User.email == user_data.email))
+    normalized_email = user_data.email.strip().lower()
+    result = await db.execute(select(User).where(func.lower(User.email) == normalized_email))
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Email already registered")
 
     if not user_data.username:
-        raw_name = user_data.company_name or user_data.full_name or user_data.email.split("@")[0]
+        raw_name = user_data.company_name or user_data.full_name or normalized_email.split("@")[0]
         clean_name = "".join(c for c in raw_name.lower() if c.isalnum() or c in ("_", "-")).replace(" ", "_")
         user_data.username = clean_name[:30] if len(clean_name) >= 3 else f"comp_{uuid.uuid4().hex[:6]}"
 
     # Check if username is taken, append suffix if so
-    u_check = await db.execute(select(User).where(User.username == user_data.username))
+    u_check = await db.execute(select(User).where(func.lower(User.username) == user_data.username.lower()))
     if u_check.scalar_one_or_none():
         user_data.username = f"{user_data.username[:24]}_{uuid.uuid4().hex[:4]}"
 
@@ -52,7 +53,7 @@ async def register(
     hashed_pw = await asyncio.to_thread(get_password_hash, user_data.password)
 
     user = User(
-        email=user_data.email,
+        email=normalized_email,
         username=user_data.username,
         full_name=user_data.full_name,
         phone=user_data.phone,
@@ -79,7 +80,7 @@ async def register(
         user.documents_verified = False
 
     db.add(user)
-    await db.flush()
+    await db.commit()
     await db.refresh(user)
 
     access_token = create_access_token({"sub": str(user.id), "role": user.role.value})
@@ -98,7 +99,8 @@ async def register(
 
 @router.post("/login", response_model=Token)
 async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.email == credentials.email))
+    normalized_email = credentials.email.strip().lower()
+    result = await db.execute(select(User).where(func.lower(User.email) == normalized_email))
     user = result.scalar_one_or_none()
 
     password_ok = await asyncio.to_thread(verify_password, credentials.password, user.hashed_password) if user else False
@@ -111,7 +113,8 @@ async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=403, detail="Account is deactivated")
 
     user.last_login = datetime.utcnow()
-    await db.flush()
+    await db.commit()
+    await db.refresh(user)
 
     access_token = create_access_token({"sub": str(user.id), "role": user.role.value})
     refresh_token = create_refresh_token({"sub": str(user.id)})
@@ -126,15 +129,16 @@ async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db)):
 @router.post("/social", response_model=Token)
 async def social_login(payload: SocialLoginSchema, db: AsyncSession = Depends(get_db)):
     """Authenticates or creates user via Google / Apple Social OAuth flow."""
-    result = await db.execute(select(User).where(User.email == payload.email))
+    normalized_email = payload.email.strip().lower()
+    result = await db.execute(select(User).where(func.lower(User.email) == normalized_email))
     user = result.scalar_one_or_none()
 
     from app.models.user import UserRole as _UserRole
 
     if not user:
-        base_username = payload.email.split("@")[0].lower().replace(".", "_")
+        base_username = normalized_email.split("@")[0].lower().replace(".", "_")
         username = base_username
-        existing_u = await db.execute(select(User).where(User.username == username))
+        existing_u = await db.execute(select(User).where(func.lower(User.username) == username.lower()))
         if existing_u.scalar_one_or_none():
             username = f"{base_username}_{uuid.uuid4().hex[:4]}"
 
@@ -142,9 +146,9 @@ async def social_login(payload: SocialLoginSchema, db: AsyncSession = Depends(ge
 
         random_pw = await asyncio.to_thread(get_password_hash, uuid.uuid4().hex)
         user = User(
-            email=payload.email,
+            email=normalized_email,
             username=username,
-            full_name=payload.full_name or payload.email.split("@")[0].capitalize(),
+            full_name=payload.full_name or normalized_email.split("@")[0].capitalize(),
             hashed_password=random_pw,
             is_verified=True,
             avatar_url=payload.avatar_url,
@@ -241,7 +245,7 @@ async def update_me(
     for field, value in update_data.model_dump(exclude_none=True).items():
         setattr(current_user, field, value)
     current_user.updated_at = datetime.utcnow()
-    await db.flush()
+    await db.commit()
     await db.refresh(current_user)
     return UserResponse.model_validate(current_user)
 
@@ -256,7 +260,7 @@ async def change_password(
         raise HTTPException(status_code=400, detail="Current password is incorrect")
     current_user.hashed_password = await asyncio.to_thread(get_password_hash, data.new_password)
     current_user.updated_at = datetime.utcnow()
-    await db.flush()
+    await db.commit()
     return {"message": "Password changed successfully"}
 
 
@@ -271,13 +275,14 @@ async def verify_email(
         raise HTTPException(status_code=400, detail="Invalid or expired verification token")
     user.is_verified = True
     user.email_verification_token = None
-    await db.flush()
+    await db.commit()
     return {"message": "Email verified successfully"}
 
 
 @router.post("/forgot-password", status_code=200)
 async def forgot_password(data: PasswordReset, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.email == data.email))
+    normalized_email = data.email.strip().lower()
+    result = await db.execute(select(User).where(func.lower(User.email) == normalized_email))
     user = result.scalar_one_or_none()
     if user:
         from app.config import settings
@@ -304,5 +309,5 @@ async def reset_password(data: PasswordResetConfirm, db: AsyncSession = Depends(
         raise HTTPException(status_code=404, detail="User not found")
     user.hashed_password = await asyncio.to_thread(get_password_hash, data.new_password)
     user.updated_at = datetime.utcnow()
-    await db.flush()
+    await db.commit()
     return {"message": "Password reset successfully"}

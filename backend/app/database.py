@@ -152,6 +152,25 @@ async def init_db():
             session.add(admin_user)
             logger.info("Default admin user created (admin / Admin@123!)")
 
+        # Seed default demo citizen user (1-click citizen sign-in)
+        citizen_res = await session.execute(select(User).where(User.email == "citizen@ecovision.ai"))
+        if not citizen_res.scalar_one_or_none():
+            citizen_user = User(
+                email="citizen@ecovision.ai",
+                username="demo_citizen",
+                full_name="Aarav Patel",
+                phone="+91 98765 00001",
+                hashed_password=get_password_hash("Citizen@123!"),
+                role=UserRole.user,
+                is_active=True,
+                is_verified=True,
+                city="Ahmedabad",
+                state="Gujarat",
+                country="India",
+            )
+            session.add(citizen_user)
+            logger.info("Default citizen demo user created (citizen@ecovision.ai / Citizen@123!)")
+
         # Seed recycling centers in Gujarat
         center_res = await session.execute(select(RecyclingCenter))
         if not center_res.scalars().first():

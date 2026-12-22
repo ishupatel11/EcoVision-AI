@@ -328,7 +328,7 @@ async def upload_avatar(
 
     upload_res = await storage_service.upload_image(content, folder="ecovision/avatars")
     current_user.avatar_url = upload_res["url"]
-    await db.flush()
+    await db.commit()
     await db.refresh(current_user)
     return UserResponse.model_validate(current_user)
 
@@ -339,7 +339,7 @@ async def delete_account(
     db: AsyncSession = Depends(get_db)
 ):
     await db.delete(current_user)
-    await db.flush()
+    await db.commit()
     return {"message": "Account deleted successfully"}
 
 
@@ -467,7 +467,7 @@ async def add_favorite(
         notes=data.notes
     )
     db.add(fav)
-    await db.flush()
+    await db.commit()
     await db.refresh(fav)
     return FavoriteCenterResponse.model_validate(fav)
 
@@ -484,7 +484,7 @@ async def remove_favorite(
             FavoriteCenter.center_id == center_id
         )
     )
-    await db.flush()
+    await db.commit()
     return {"message": "Favorite center removed"}
 
 
@@ -508,5 +508,5 @@ async def mark_all_notifications_read(
     await db.execute(
         update(Notification).where(Notification.user_id == current_user.id).values(is_read=True)
     )
-    await db.flush()
+    await db.commit()
     return {"message": "All notifications marked as read"}

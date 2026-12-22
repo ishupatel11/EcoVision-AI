@@ -91,7 +91,7 @@ async def update_user_role(
         user.role = UserRole(data["role"])
     except (KeyError, ValueError):
         raise HTTPException(status_code=400, detail="Invalid role. Must be admin/moderator/user")
-    await db.flush()
+    await db.commit()
     return {"message": f"Role updated to {user.role.value}"}
 
 
@@ -102,7 +102,7 @@ async def toggle_user_active(user_id: uuid.UUID, db: AsyncSession = Depends(get_
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     user.is_active = not user.is_active
-    await db.flush()
+    await db.commit()
     return {"is_active": user.is_active}
 
 
@@ -113,7 +113,7 @@ async def delete_user(user_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     await db.delete(user)
-    await db.flush()
+    await db.commit()
     return {"message": "User deleted successfully"}
 
 
@@ -157,7 +157,7 @@ async def delete_prediction(detection_id: uuid.UUID, db: AsyncSession = Depends(
     if not d:
         raise HTTPException(status_code=404, detail="Detection not found")
     await db.delete(d)
-    await db.flush()
+    await db.commit()
     return {"message": "Detection deleted"}
 
 

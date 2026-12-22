@@ -1,3 +1,4 @@
+import asyncio
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -17,18 +18,31 @@ class NotificationService:
         msg.attach(MIMEText(html_body, "html"))
         return msg
 
+    @staticmethod
+    def _smtp_configured() -> bool:
+        user = (settings.SMTP_USER or "").strip()
+        pwd = (settings.SMTP_PASSWORD or "").strip()
+        return bool(user and pwd and user != "your@gmail.com" and not pwd.startswith("your_"))
+
+    def _send_email_sync(self, to: str, subject: str, html_body: str) -> bool:
+        msg = self._build_email_message(to, subject, html_body)
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
+            server.ehlo()
+            server.starttls()
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server.sendmail(settings.EMAILS_FROM_EMAIL, to, msg.as_string())
+        return True
+
     async def send_email(self, to: str, subject: str, html_body: str) -> bool:
+        if not self._smtp_configured():
+            logger.debug(f"SMTP not configured; skipping email '{subject}' to {to}")
+            return False
         try:
-            msg = self._build_email_message(to, subject, html_body)
-            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-                server.ehlo()
-                server.starttls()
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-                server.sendmail(settings.EMAILS_FROM_EMAIL, to, msg.as_string())
+            await asyncio.to_thread(self._send_email_sync, to, subject, html_body)
             logger.info(f"Email sent to {to}: {subject}")
             return True
         except Exception as e:
-            logger.error(f"Email send failed to {to}: {e}")
+            logger.warning(f"Email send failed to {to}: {e}")
             return False
 
     async def send_welcome_email(self, user_email: str, user_name: str) -> bool:

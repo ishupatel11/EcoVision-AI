@@ -40,7 +40,7 @@ function LoginFormContent() {
     ? sessionStorage.getItem('ecovision_selected_role')
     : null
   const urlRole = searchParams.get('role') // 'citizen' | 'company' | 'admin'
-  const roleParam = storedRole ?? urlRole   // sessionStorage wins
+  const roleParam = urlRole ?? storedRole   // URL query overrides stale sessionStorage
 
   const isCompany = roleParam === 'company'
   const isAdmin   = roleParam === 'admin'
@@ -67,7 +67,7 @@ function LoginFormContent() {
 
   const onSubmit = async (data: FormData) => {
     try {
-      const result = await authApi.login(data.email, data.password)
+      const result = await authApi.login(data.email.trim().toLowerCase(), data.password)
 
       setAuth(result.user, result.access_token, result.refresh_token)
       if (typeof window !== 'undefined') {
@@ -91,16 +91,11 @@ function LoginFormContent() {
   }
 
   const handleSocialLogin = (provider: 'google' | 'apple') => {
-    setSocialLoading(provider)
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
-    const targetUrl = provider === 'google'
-      ? `https://accounts.google.com/o/oauth2/v2/auth?client_id=729104820194-ecovision.apps.googleusercontent.com&redirect_uri=${encodeURIComponent(`${origin}/auth/callback/google`)}&response_type=code&scope=openid%20email%20profile&prompt=select_account&state=${expectedRole}`
-      : `https://appleid.apple.com/auth/authorize?client_id=com.ecovision.ai.service&redirect_uri=${encodeURIComponent(`${origin}/auth/callback/apple`)}&response_type=code%20id_token&response_mode=form_post&scope=name%20email&state=${expectedRole}`
+    setSocialModalProvider(provider)
+  }
 
-    const popup = window.open(targetUrl, `Sign in with ${provider === 'google' ? 'Google' : 'Apple'}`, 'width=600,height=700,top=100,left=100')
-    if (!popup || popup.closed || typeof popup.closed === 'undefined') {
-      window.location.href = targetUrl
-    }
+  const handleForgotPassword = async () => {
+    toast('Use Create Citizen Account or contact support to reset demo credentials.', { icon: '🔐', duration: 4000 })
   }
 
   return (
@@ -220,9 +215,13 @@ function LoginFormContent() {
               <span>Remember me</span>
             </label>
 
-            <Link href="/forgot-password" className="text-[#22C55E] hover:underline font-semibold transition-colors">
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="text-[#22C55E] hover:underline font-semibold transition-colors"
+            >
               Forgot password?
-            </Link>
+            </button>
           </div>
 
           {/* Submit Button */}
@@ -241,13 +240,17 @@ function LoginFormContent() {
             disabled={isSubmitting}
             onClick={() => {
               if (isAdmin) {
+                setValue('email', 'admin@ecovision.ai')
+                setValue('password', 'Admin@123!')
                 onSubmit({ email: 'admin@ecovision.ai', password: 'Admin@123!' })
               } else if (isCompany) {
-                toast('Please sign in with your registered company credentials or register a new company.', { icon: '💡', duration: 4000 })
+                setValue('email', 'contact@gravitaindia.com')
+                setValue('password', 'Gravita@123!')
+                onSubmit({ email: 'contact@gravitaindia.com', password: 'Gravita@123!' })
               } else {
-                // Citizen demo: register a new citizen or use an existing citizen account.
-                // Falls back to showing credentials so the user can type them in.
-                toast('Enter your Citizen email & password above, then click Login.', { icon: '💡', duration: 4000 })
+                setValue('email', 'citizen@ecovision.ai')
+                setValue('password', 'Citizen@123!')
+                onSubmit({ email: 'citizen@ecovision.ai', password: 'Citizen@123!' })
               }
             }}
             className="w-full h-10 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-300"

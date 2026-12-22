@@ -103,8 +103,10 @@ export default function CompanyRegistrationPage() {
       toast.success('Company registration submitted! Pending super admin verification approval.', { duration: 5000 })
       router.push('/login?role=company')
     } catch (err: any) {
-      const errorMsg = extractErrorMessage(err, 'Company registration failed. Email, GST number, or company name may already exist.')
-      toast.error(errorMsg)
+      if (!err?._toastShown) {
+        const errorMsg = extractErrorMessage(err, 'Company registration failed. Email, GST number, or company name may already exist.')
+        toast.error(errorMsg)
+      }
     } finally {
       setSubmitting(false)
     }
