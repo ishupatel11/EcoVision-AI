@@ -649,9 +649,11 @@ async def seed_real_recycling_companies(session):
     now = datetime.utcnow()
     expiry = now + timedelta(days=120)
 
+    reqs_to_add = []
     for comp in REAL_RECYCLING_COMPANIES:
+        user_id = uuid.uuid4()
         user = User(
-            id=uuid.uuid4(),
+            id=user_id,
             email=comp['email'],
             username=comp['username'],
             full_name=comp['owner_name'],
@@ -675,9 +677,9 @@ async def seed_real_recycling_companies(session):
         )
         session.add(user)
 
-        req = CompanyRequirement(
+        reqs_to_add.append(CompanyRequirement(
             id=uuid.uuid4(),
-            company_id=user.id,
+            company_id=user_id,
             company_name=comp['company_name'],
             is_verified=True,
             rating=4.9,
@@ -695,7 +697,11 @@ async def seed_real_recycling_companies(session):
             country='India',
             status=RequirementStatus.active,
             is_featured=True
-        )
+        ))
+
+    # Flush users first so PostgreSQL foreign key constraint company_requirements.company_id -> users.id is satisfied
+    await session.flush()
+    for req in reqs_to_add:
         session.add(req)
 
     await session.commit()
