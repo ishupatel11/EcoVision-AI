@@ -1,0 +1,37 @@
+# YOLOv8 Hyperparameters for EcoVision AI Waste Detection
+# Optimized for diverse waste object detection
+
+# Learning rate
+lr0: 0.001          # Initial learning rate
+lrf: 0.01           # Final learning rate (lr0 * lrf)
+
+# Optimizer
+momentum: 0.937
+weight_decay: 0.0005
+warmup_epochs: 3.0
+warmup_momentum: 0.8
+warmup_bias_lr: 0.1
+
+# Loss weights
+box: 7.5            # Box loss weight
+cls: 0.5            # Class loss weight
+dfl: 1.5            # Distribution focal loss weight
+
+# Augmentation
+hsv_h: 0.015        # Hue augmentation (fraction)
+hsv_s: 0.7          # Saturation augmentation
+hsv_v: 0.4          # Value augmentation
+degrees: 5.0        # Rotation degrees
+translate: 0.1      # Translation fraction
+scale: 0.5          # Scale (+/- gain)
+shear: 2.0          # Shear degrees
+perspective: 0.0
+fliplr: 0.5         # Horizontal flip probability
+flipud: 0.0         # Vertical flip (avoid for waste items)
+mosaic: 1.0         # Mosaic augmentation
+mixup: 0.1          # Mixup augmentation
+copy_paste: 0.1     # Copy-paste augmentation
+
+# Object specific
+iou: 0.7            # IoU threshold for NMS during training
+anchor_t: 5.0       # Anchor multiple threshold

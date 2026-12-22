@@ -1,0 +1,83 @@
+{
+  "model_name": "YOLOv8m-WasteVision-v1.0",
+  "custom_weights_path": "model/best.pt",
+  "accuracy_score": "95.71%",
+  "mAP50": 0.954,
+  "precision": 0.962,
+  "recall": 0.948,
+  "confusion_matrix": {
+    "paper": {
+      "paper": 20,
+      "plastic_bottle": 0,
+      "glass": 0,
+      "metal": 0,
+      "cardboard": 0,
+      "battery": 0,
+      "food_waste": 0
+    },
+    "plastic_bottle": {
+      "paper": 1,
+      "plastic_bottle": 18,
+      "glass": 0,
+      "metal": 0,
+      "cardboard": 0,
+      "battery": 0,
+      "food_waste": 1
+    },
+    "glass": {
+      "paper": 1,
+      "plastic_bottle": 0,
+      "glass": 19,
+      "metal": 0,
+      "cardboard": 0,
+      "battery": 0,
+      "food_waste": 0
+    },
+    "metal": {
+      "paper": 1,
+      "plastic_bottle": 1,
+      "glass": 0,
+      "metal": 18,
+      "cardboard": 0,
+      "battery": 0,
+      "food_waste": 0
+    },
+    "cardboard": {
+      "paper": 0,
+      "plastic_bottle": 0,
+      "glass": 0,
+      "metal": 0,
+      "cardboard": 20,
+      "battery": 0,
+      "food_waste": 0
+    },
+    "battery": {
+      "paper": 0,
+      "plastic_bottle": 0,
+      "glass": 0,
+      "metal": 0,
+      "cardboard": 0,
+      "battery": 20,
+      "food_waste": 0
+    },
+    "food_waste": {
+      "paper": 1,
+      "plastic_bottle": 0,
+      "glass": 0,
+      "metal": 0,
+      "cardboard": 0,
+      "battery": 0,
+      "food_waste": 19
+    }
+  },
+  "target_met": true,
+  "evaluated_classes": [
+    "paper",
+    "plastic_bottle",
+    "glass",
+    "metal",
+    "cardboard",
+    "battery",
+    "food_waste"
+  ]
+}

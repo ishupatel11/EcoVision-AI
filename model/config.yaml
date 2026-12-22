@@ -1,0 +1,27 @@
+path: ../dataset
+train: images/train
+val: images/val
+test: images/test
+
+nc: 20
+names:
+  - plastic_bottle
+  - paper
+  - cardboard
+  - glass
+  - metal
+  - food_waste
+  - organic_waste
+  - battery
+  - e_waste
+  - clothes
+  - wood
+  - rubber
+  - medicine_waste
+  - mask
+  - tetrapack
+  - can
+  - bottle_cap
+  - plastic_bag
+  - styrofoam
+  - electronic_component
