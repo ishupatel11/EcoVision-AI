@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File,
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, update
 from typing import List, Optional
+import asyncio
 import uuid
 import os
 import shutil
@@ -388,7 +389,7 @@ async def download_report_pdf(
         select(Detection).where(Detection.user_id == current_user.id).order_by(Detection.created_at.desc())
     )
     detections = result.scalars().all()
-    pdf_bytes = generate_pdf_report(current_user, detections)
+    pdf_bytes = await asyncio.to_thread(generate_pdf_report, current_user, detections)
 
     return Response(
         content=pdf_bytes,
@@ -411,7 +412,7 @@ async def download_pickup_certificate_pdf(
     if not pickup:
         raise HTTPException(status_code=404, detail="Pickup transaction record not found")
 
-    pdf_bytes = generate_pickup_certificate_pdf(pickup, current_user)
+    pdf_bytes = await asyncio.to_thread(generate_pickup_certificate_pdf, pickup, current_user)
 
     return Response(
         content=pdf_bytes,
@@ -433,7 +434,7 @@ async def download_single_scan_pdf(
     detection = result.scalar_one_or_none()
     detections = [detection] if detection else []
 
-    pdf_bytes = generate_pdf_report(current_user, detections)
+    pdf_bytes = await asyncio.to_thread(generate_pdf_report, current_user, detections)
 
     return Response(
         content=pdf_bytes,

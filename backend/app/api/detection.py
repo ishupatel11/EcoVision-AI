@@ -417,7 +417,7 @@ async def detect_video_frame(
 
     start_ms = time.time()
     if ai_service.has_vision_api_key:
-        vision_res = await ai_service.analyze_waste_image(content)
+        vision_res = await ai_service.analyze_waste_image(content, allow_fallback=False)
         d = vision_res.get("detection") if vision_res.get("success") else None
         detections = []
         reason = "no_object_in_frame"

@@ -83,8 +83,10 @@ function LoginFormContent() {
         router.push('/')
       }
     } catch (err: any) {
-      const errMsg = extractErrorMessage(err, 'Invalid email or password credentials. Please try again.')
-      toast.error(errMsg)
+      if (!err?._toastShown) {
+        const errMsg = extractErrorMessage(err, 'Invalid email or password credentials. Please try again.')
+        toast.error(errMsg)
+      }
     }
   }
 

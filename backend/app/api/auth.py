@@ -3,6 +3,7 @@ from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from datetime import datetime
+import asyncio
 import uuid
 
 from app.database import get_db
@@ -48,12 +49,14 @@ async def register(
     # Determine role: company or default user
     is_company = user_data.role == "company"
 
+    hashed_pw = await asyncio.to_thread(get_password_hash, user_data.password)
+
     user = User(
         email=user_data.email,
         username=user_data.username,
         full_name=user_data.full_name,
         phone=user_data.phone,
-        hashed_password=get_password_hash(user_data.password),
+        hashed_password=hashed_pw,
         city=user_data.city,
         state=user_data.state,
         country=user_data.country,
@@ -98,7 +101,8 @@ async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == credentials.email))
     user = result.scalar_one_or_none()
 
-    if not user or not verify_password(credentials.password, user.hashed_password):
+    password_ok = await asyncio.to_thread(verify_password, credentials.password, user.hashed_password) if user else False
+    if not user or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -136,11 +140,12 @@ async def social_login(payload: SocialLoginSchema, db: AsyncSession = Depends(ge
 
         target_role = _UserRole.company if payload.role == "company" else _UserRole.admin if payload.role == "admin" else _UserRole.user
 
+        random_pw = await asyncio.to_thread(get_password_hash, uuid.uuid4().hex)
         user = User(
             email=payload.email,
             username=username,
             full_name=payload.full_name or payload.email.split("@")[0].capitalize(),
-            hashed_password=get_password_hash(uuid.uuid4().hex),
+            hashed_password=random_pw,
             is_verified=True,
             avatar_url=payload.avatar_url,
             role=target_role,
@@ -247,9 +252,9 @@ async def change_password(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    if not verify_password(data.current_password, current_user.hashed_password):
+    if not await asyncio.to_thread(verify_password, data.current_password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
-    current_user.hashed_password = get_password_hash(data.new_password)
+    current_user.hashed_password = await asyncio.to_thread(get_password_hash, data.new_password)
     current_user.updated_at = datetime.utcnow()
     await db.flush()
     return {"message": "Password changed successfully"}
@@ -297,7 +302,7 @@ async def reset_password(data: PasswordResetConfirm, db: AsyncSession = Depends(
     user = result.scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    user.hashed_password = get_password_hash(data.new_password)
+    user.hashed_password = await asyncio.to_thread(get_password_hash, data.new_password)
     user.updated_at = datetime.utcnow()
     await db.flush()
     return {"message": "Password reset successfully"}

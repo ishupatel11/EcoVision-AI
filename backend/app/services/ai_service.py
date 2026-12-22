@@ -198,14 +198,14 @@ class AIService:
             headers["X-Title"] = "EcoVision AI Assistant"
         return headers
 
-    async def _post_chat_completions(self, payload: Dict[str, Any]) -> httpx.Response:
+    async def _post_chat_completions(self, payload: Dict[str, Any], allow_fallback: bool = True) -> httpx.Response:
         response = await self.client.post(
             f"{self.base_url}/chat/completions",
             headers=self._get_headers(),
             json=payload,
         )
-        if self.provider == "gemini" and response.status_code in (404, 429, 503):
-            for alt_model in ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest"):
+        if allow_fallback and self.provider == "gemini" and response.status_code in (404, 503):
+            for alt_model in ("gemini-3.5-flash-lite", "gemini-3.5-flash"):
                 if alt_model == payload.get("model"):
                     continue
                 retry_payload = {**payload, "model": alt_model}
@@ -807,7 +807,7 @@ class AIService:
                                 "success": True,
                                 "response": ai_text,
                                 "model_used": self.model,
-                                "badge": "OpenRouter Live + DB",
+                                "badge": "Gemini Live + DB" if self.provider == "gemini" else "OpenRouter Live + DB",
                             }
                 logger.warning(f"OpenRouter API returned status {response.status_code}: {response.text}")
             except Exception as e:
@@ -816,7 +816,7 @@ class AIService:
         # Local Hybrid Vision + Live DB + Calculator response (always accurate, zero downtime)
         return self._build_smart_local_response(user_message, ctx)
 
-    async def analyze_waste_image(self, image_bytes: bytes, user_prompt: Optional[str] = None) -> Dict[str, Any]:
+    async def analyze_waste_image(self, image_bytes: bytes, user_prompt: Optional[str] = None, allow_fallback: bool = True) -> Dict[str, Any]:
         """
         Multimodal waste classification using OpenRouter Vision when configured,
         with automatic Hybrid YOLOv8 + CLIP local fallback.
@@ -847,7 +847,7 @@ class AIService:
             }
 
             try:
-                response = await self._post_chat_completions(payload)
+                response = await self._post_chat_completions(payload, allow_fallback=allow_fallback)
                 if response.status_code == 200:
                     data = response.json()
                     choices = data.get("choices", [])
@@ -876,9 +876,20 @@ class AIService:
                                 "detection": parsed_json,
                                 "model_used": self.model,
                             }
-                logger.warning(f"OpenRouter analyze_waste_image status {response.status_code}, falling back to local Hybrid YOLOv8+CLIP")
+                last_status = response.status_code
+                logger.warning(f"{self.provider} analyze_waste_image returned status {last_status}")
+                if settings.LIGHTWEIGHT_AI_MODE and yolo_service._model is None:
+                    return {
+                        "success": False,
+                        "error": "AI rate limit reached briefly; please wait a few seconds and retry." if last_status == 429 else f"Vision API returned status {last_status}",
+                    }
             except Exception as e:
-                logger.warning(f"OpenRouter analyze_waste_image failed ({e}), falling back to local Hybrid YOLOv8+CLIP")
+                logger.warning(f"{self.provider} analyze_waste_image failed ({e})")
+                if settings.LIGHTWEIGHT_AI_MODE and yolo_service._model is None:
+                    return {"success": False, "error": f"Vision API request failed: {str(e)}"}
+
+        if settings.LIGHTWEIGHT_AI_MODE and yolo_service._model is None:
+            return {"success": False, "error": "Vision API key not configured for lightweight mode."}
 
         # Local Hybrid YOLOv8 + CLIP Vision fallback
         try:

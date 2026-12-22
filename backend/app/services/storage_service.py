@@ -1,3 +1,4 @@
+import asyncio
 import cloudinary
 import cloudinary.uploader
 import cloudinary.api
@@ -26,21 +27,25 @@ class StorageService:
                 "public_id": None,
             }
         try:
-            result = cloudinary.uploader.upload(
-                image_bytes,
-                folder=folder,
-                resource_type="image",
-                transformation=[
-                    {"quality": "auto:good", "fetch_format": "auto"},
-                ],
-            )
-            thumbnail = cloudinary.uploader.upload(
-                image_bytes,
-                folder=f"{folder}/thumbs",
-                transformation=[
-                    {"width": 200, "height": 200, "crop": "fill", "quality": "auto:eco"},
-                ],
-            )
+            def _upload_sync():
+                res = cloudinary.uploader.upload(
+                    image_bytes,
+                    folder=folder,
+                    resource_type="image",
+                    transformation=[
+                        {"quality": "auto:good", "fetch_format": "auto"},
+                    ],
+                )
+                thumb = cloudinary.uploader.upload(
+                    image_bytes,
+                    folder=f"{folder}/thumbs",
+                    transformation=[
+                        {"width": 200, "height": 200, "crop": "fill", "quality": "auto:eco"},
+                    ],
+                )
+                return res, thumb
+
+            result, thumbnail = await asyncio.to_thread(_upload_sync)
             return {
                 "url": result["secure_url"],
                 "thumbnail_url": thumbnail["secure_url"],
@@ -62,7 +67,8 @@ class StorageService:
             b64 = base64.b64encode(image_bytes).decode("utf-8")
             return f"data:image/jpeg;base64,{b64}"
         try:
-            result = cloudinary.uploader.upload(
+            result = await asyncio.to_thread(
+                cloudinary.uploader.upload,
                 image_bytes,
                 folder="ecovision/annotated",
                 public_id=f"annotated_{detection_id}",
@@ -77,7 +83,7 @@ class StorageService:
 
     async def delete_image(self, public_id: str) -> bool:
         try:
-            cloudinary.uploader.destroy(public_id)
+            await asyncio.to_thread(cloudinary.uploader.destroy, public_id)
             return True
         except Exception as e:
             logger.error(f"Cloudinary delete failed: {e}")

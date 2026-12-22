@@ -26,7 +26,7 @@ export function WasteCamera({ onCapture }: WasteCameraProps) {
   const intervalRef = useRef<NodeJS.Timeout>()
   const frameCountRef = useRef(0)
   const isDetectingRef = useRef(false)
-  const pollDelayRef = useRef(600)
+  const pollDelayRef = useRef(3000)
   const { setLiveDetections, liveDetections } = useDetectionStore()
 
   const detectFrame = useCallback(async () => {
@@ -43,14 +43,14 @@ export function WasteCamera({ onCapture }: WasteCameraProps) {
       frameCountRef.current++
       const result = await detectionApi.detectFrame(blob, frameCountRef.current)
       if (result.model_info && !result.model_info.loaded) {
-        pollDelayRef.current = 3500
+        pollDelayRef.current = 5000
       } else {
         pollDelayRef.current = 600
       }
       setLiveDetections(result.detections)
       drawBoxes(result.detections)
     } catch {
-      // Silently ignore frame errors to maintain live detection
+      pollDelayRef.current = 5000
     } finally {
       isDetectingRef.current = false
     }

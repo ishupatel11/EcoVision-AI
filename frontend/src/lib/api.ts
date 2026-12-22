@@ -94,11 +94,38 @@ export function extractErrorMessage(error: any, fallbackMessage: string = 'An un
   return fallbackMessage
 }
 
-// Response: handle errors globally
+// Response: handle errors globally (with automatic wake-up retry on Render cold starts / 502-504)
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config
+    const originalRequest = error.config || {}
+
+    const isTransientGateway =
+      !error.response ||
+      [502, 503, 504].includes(error.response?.status)
+
+    if (
+      isTransientGateway &&
+      Number(originalRequest._retryCount || 0) < 2 &&
+      !originalRequest.url?.includes('/detect/video-frame')
+    ) {
+      const retryCount = Number(originalRequest._retryCount || 0)
+      originalRequest._retryCount = retryCount + 1
+      if (retryCount === 0) {
+        toast.loading('Connecting to EcoVision AI server...', { id: 'server-wakeup', duration: 6000 })
+      }
+      await new Promise((r) => setTimeout(r, 3000))
+      try {
+        const res = await api(originalRequest)
+        toast.dismiss('server-wakeup')
+        return res
+      } catch (retryErr) {
+        if (retryCount + 1 >= 2) {
+          toast.dismiss('server-wakeup')
+        }
+        return Promise.reject(retryErr)
+      }
+    }
 
     if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes('/auth/login')) {
       originalRequest._retry = true
@@ -122,6 +149,7 @@ api.interceptors.response.use(
 
     const message = extractErrorMessage(error)
     toast.error(message)
+    ;(error as any)._toastShown = true
 
     return Promise.reject(error)
   }

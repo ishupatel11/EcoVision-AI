@@ -97,8 +97,10 @@ export default function RegisterPage() {
       toast.success('Account created successfully. Please log in to continue.')
       router.push('/login')
     } catch (err: any) {
-      const errorMsg = extractErrorMessage(err, 'Registration failed. Email or username may already exist.')
-      toast.error(errorMsg)
+      if (!err?._toastShown) {
+        const errorMsg = extractErrorMessage(err, 'Registration failed. Email or username may already exist.')
+        toast.error(errorMsg)
+      }
     }
   }
 
