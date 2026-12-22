@@ -36,7 +36,8 @@ Respond ONLY with a valid raw JSON object matching this exact schema (no markdow
   "confidence_score": 0.96,
   "is_recyclable": true,
   "recyclability_reason": "PET plastics (#1) are widely accepted by recycling plants.",
-  "disposal_method": "Rinse, remove cap, and place in Blue Recycling Bin.",
+  "disposal_method": "Rinse, remove cap, and place in Green Recycling Bin.",
+  "reasoning": "Visual inspection shows a clear cylindrical PET bottle with neck ring and cap.",
   "carbon_saved": 0.082,
   "estimated_value": 2.50,
   "reuse_ideas": ["Plant pot", "Water container"],
@@ -44,16 +45,27 @@ Respond ONLY with a valid raw JSON object matching this exact schema (no markdow
 }
 
 Allowed waste_category values:
-- "plastic_bottle" (PET/HDPE bottles, plastic containers, cups, caps, packaging)
-- "paper" (paper, newspapers, books, documents)
+- "plastic_bottle" (PET/HDPE bottles, plastic containers, cups, jugs)
+- "plastic_bag" (shopping bags, polythene wrappers, plastic film)
+- "bottle_cap" (loose plastic bottle caps)
+- "paper" (paper, newspapers, books, notebooks, documents)
 - "cardboard" (boxes, packaging, corrugated cardboard)
+- "tetrapack" (milk/juice beverage cartons)
 - "glass" (bottles, jars, glass containers)
-- "metal" (aluminum cans, tin cans, scrap metal, foil)
-- "e_waste" (electronics, cell phones, laptops, cables, circuit boards)
-- "battery" (batteries, lithium cells)
-- "food_waste" (cooked food, organic scraps)
-- "organic_waste" (leaves, plants, garden waste, wood)
-- "clothes" (fabrics, shoes, textiles)
+- "metal" (scrap metal, utensils, aluminum foil, steel/copper items)
+- "can" (aluminum soda cans, tin cans)
+- "e_waste" (electronics, cell phones, laptops, cables, chargers, appliances)
+- "electronic_component" (PCB, circuit boards, microchips, resistors, motherboards)
+- "battery" (AA/AAA cells, lithium batteries, battery packs)
+- "medicine_waste" (syringes, needles, expired pills, blister packs, biomedical sharps)
+- "hazardous_waste" (chemicals, acid containers, toxic lab waste, paint cans)
+- "mask" (disposable surgical/N95 face masks)
+- "styrofoam" (EPS foam trays, thermocol packaging)
+- "food_waste" (cooked food, leftovers, bread, kitchen scraps)
+- "organic_waste" (fruit peels, leaves, plants, garden waste)
+- "clothes" (garments, textiles, fabrics, shoes)
+- "wood" (wood planks, lumber scrap, wooden items)
+- "rubber" (rubber tires, tubes, rubber scrap)
 - "none" (if NO waste item is present in the image, or if image contains a person/face with no waste item)
 """
 

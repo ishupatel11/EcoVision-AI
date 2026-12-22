@@ -179,6 +179,12 @@ async def detect_image(
             "estimated_value": float(d.get("estimated_value") if d.get("estimated_value") is not None else cat_meta.get("estimated_value_inr", 0.0)) if is_detected else 0.0,
             "bounding_boxes": [],
             "raw_detections": [],
+            "xai_explanation": {
+                "reasoning": d.get("reasoning") or d.get("recyclability_reason") or cat_meta.get("recyclability_reason", ""),
+                "feature_importance": [],
+                "possible_mistakes": [],
+                "heatmap_b64": "",
+            },
             "circular_economy": {
                 "environmental_impact": cat_meta.get("environmental_impact", ""),
                 "reuse_ideas": d.get("reuse_ideas") or cat_meta.get("reuse_ideas", []),

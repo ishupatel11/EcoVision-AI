@@ -26,6 +26,7 @@ export function WasteCamera({ onCapture }: WasteCameraProps) {
   const intervalRef = useRef<NodeJS.Timeout>()
   const frameCountRef = useRef(0)
   const isDetectingRef = useRef(false)
+  const pollDelayRef = useRef(600)
   const { setLiveDetections, liveDetections } = useDetectionStore()
 
   const detectFrame = useCallback(async () => {
@@ -41,6 +42,11 @@ export function WasteCamera({ onCapture }: WasteCameraProps) {
       const blob = await res.blob()
       frameCountRef.current++
       const result = await detectionApi.detectFrame(blob, frameCountRef.current)
+      if (result.model_info && !result.model_info.loaded) {
+        pollDelayRef.current = 3500
+      } else {
+        pollDelayRef.current = 600
+      }
       setLiveDetections(result.detections)
       drawBoxes(result.detections)
     } catch {
@@ -90,18 +96,27 @@ export function WasteCamera({ onCapture }: WasteCameraProps) {
 
   useEffect(() => {
     if (isLive) {
-      intervalRef.current = setInterval(detectFrame, 600)
+      let active = true
+      const scheduleNext = async () => {
+        if (!active) return
+        await detectFrame()
+        if (active) {
+          intervalRef.current = setTimeout(scheduleNext, pollDelayRef.current)
+        }
+      }
+      scheduleNext()
       // FPS counter
       const fpsInterval = setInterval(() => {
         setFps(frameCountRef.current)
         frameCountRef.current = 0
       }, 1000)
       return () => {
-        clearInterval(intervalRef.current)
+        active = false
+        clearTimeout(intervalRef.current)
         clearInterval(fpsInterval)
       }
     } else {
-      clearInterval(intervalRef.current)
+      clearTimeout(intervalRef.current)
       setLiveDetections([])
       const canvas = canvasRef.current
       if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
