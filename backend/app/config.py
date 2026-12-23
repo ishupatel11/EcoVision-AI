@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     OPENROUTER_MODEL: str = "google/gemini-2.5-flash"
-    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_MODEL: str = "gemini-3.1-flash-lite-preview"
 
     # Upload limits
     MAX_IMAGE_SIZE_MB: int = 10

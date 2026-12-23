@@ -93,7 +93,7 @@ function DetectPageContent() {
   const { currentDetection, setCurrentDetection } = useDetectionStore()
   const geo = useGeolocation()
   const [useWebcam, setUseWebcam] = useState(true)
-  const [liveDetectEnabled, setLiveDetectEnabled] = useState(true)
+  const [liveDetectEnabled, setLiveDetectEnabled] = useState(false)
   const [isScanning, setIsScanning] = useState(false)
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null)
   const [currentResult, setCurrentResult] = useState<DetectionResult | null>(null)
@@ -208,7 +208,16 @@ function DetectPageContent() {
 
   useEffect(() => {
     detectionApi.getModelInfo()
-      .then((info) => setModelInfo(info))
+      .then((info) => {
+        setModelInfo(info)
+        // Auto-enable continuous frame polling only when local YOLO model is loaded
+        if (info?.loaded) {
+          setLiveDetectEnabled(true)
+        } else {
+          setLiveDetectEnabled(false)
+          setLiveMessage('Cloud Vision ready — click "Take Photo & Classify" or upload an image.')
+        }
+      })
       .catch(() => setModelInfo(null))
   }, [])
 
@@ -321,34 +330,48 @@ function DetectPageContent() {
     }
 
     let cancelled = false
-    const interval = setInterval(async () => {
-      if (cancelled || inFlightRef.current || isScanning) return
-      const webcam = webcamRef.current
-      if (!webcam || !webcam.video || webcam.video.readyState < 2) return
+    let timerId: ReturnType<typeof setTimeout> | null = null
+    const pollMs = modelInfo?.loaded ? 650 : 6000
 
-      const imgSrc = webcam.getScreenshot({ width: 640, height: 480 })
-      if (!imgSrc) return
-
-      inFlightRef.current = true
-      try {
-        const frameFile = dataURLtoFile(imgSrc, 'frame.jpg')
-        frameCounterRef.current += 1
-        const res = await detectionApi.detectFrame(frameFile, frameCounterRef.current)
-        if (cancelled) return
-        completedFramesRef.current += 1
-        setLastLatencyMs(Math.round(res.processing_time_ms))
-        setLiveDetections(res.detections || [])
-        setLiveMessage(res.detections?.length ? null : (res.no_detection_message || null))
-        if (res.model_info) setModelInfo(res.model_info)
-        drawLiveBoxes(res.detections || [])
-      } catch {
-        if (!cancelled) {
-          setLiveMessage('Live inference paused (backend unreachable or busy).')
+    const runFrame = async () => {
+      if (cancelled) return
+      if (!inFlightRef.current && !isScanning) {
+        const webcam = webcamRef.current
+        if (webcam && webcam.video && webcam.video.readyState >= 2) {
+          const imgSrc = webcam.getScreenshot({ width: 640, height: 480 })
+          if (imgSrc) {
+            inFlightRef.current = true
+            try {
+              const frameFile = dataURLtoFile(imgSrc, 'frame.jpg')
+              frameCounterRef.current += 1
+              const res = await detectionApi.detectFrame(frameFile, frameCounterRef.current)
+              if (!cancelled) {
+                completedFramesRef.current += 1
+                setLastLatencyMs(Math.round(res.processing_time_ms))
+                setLiveDetections(res.detections || [])
+                setLiveMessage(res.detections?.length ? null : (res.no_detection_message || null))
+                if (res.model_info) setModelInfo(res.model_info)
+                drawLiveBoxes(res.detections || [])
+                if (res.no_detection_reason === 'rate_limited') {
+                  setLiveDetectEnabled(false)
+                }
+              }
+            } catch {
+              if (!cancelled) {
+                setLiveMessage('Live inference paused (backend unreachable or busy).')
+              }
+            } finally {
+              inFlightRef.current = false
+            }
+          }
         }
-      } finally {
-        inFlightRef.current = false
       }
-    }, 650)
+      if (!cancelled) {
+        timerId = setTimeout(runFrame, pollMs)
+      }
+    }
+
+    timerId = setTimeout(runFrame, 300)
 
     const fpsTimer = setInterval(() => {
       setMeasuredFps(completedFramesRef.current)
@@ -357,10 +380,10 @@ function DetectPageContent() {
 
     return () => {
       cancelled = true
-      clearInterval(interval)
+      if (timerId) clearTimeout(timerId)
       clearInterval(fpsTimer)
     }
-  }, [useWebcam, liveDetectEnabled, capturedPhoto, isScanning])
+  }, [useWebcam, liveDetectEnabled, capturedPhoto, isScanning, modelInfo?.loaded])
 
   // Handle Photo Capture from Webcam
   const handleCapturePhoto = async () => {
@@ -493,7 +516,7 @@ function DetectPageContent() {
       } else if (Array.isArray(detail)) {
         errorMsg = detail.map((d: any) => (typeof d === 'string' ? d : d.msg || JSON.stringify(d))).join(' | ')
       } else if (err.message === 'Network Error') {
-        errorMsg = 'Backend unreachable or CORS error. Please verify backend is running on port 8000.'
+        errorMsg = 'Unable to reach EcoVision AI server. Please wait a moment and try again.'
       } else if (err.message) {
         errorMsg = String(err.message)
       }
@@ -792,7 +815,11 @@ function DetectPageContent() {
               <div className="flex justify-between items-center gap-2">
                 <div className="flex items-center gap-2 bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-xl border border-white/10 text-[10px] font-mono text-emerald-400">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                  {modelInfo?.clip_loaded ? 'HYBRID YOLOV8 + CLIP ACTIVE' : 'YOLOV8 MODEL ACTIVE'}
+                  {modelInfo?.clip_loaded
+                    ? 'HYBRID YOLOV8 + CLIP ACTIVE'
+                    : modelInfo?.loaded
+                    ? 'YOLOV8 MODEL ACTIVE'
+                    : 'GEMINI CLOUD VISION ACTIVE'}
                 </div>
                 <span className="font-mono text-xs font-bold text-emerald-400 bg-slate-950/80 px-2.5 py-1 rounded-xl border border-white/10">
                   {liveDetectEnabled && useWebcam && !capturedPhoto

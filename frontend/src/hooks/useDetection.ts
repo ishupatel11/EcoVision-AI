@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { detectionApi } from '@/lib/api/detection'
 import { useDetectionStore } from '@/store/detectionStore'
 import { useGeolocation } from './useGeolocation'
+import { extractErrorMessage } from '@/lib/api'
 import toast from 'react-hot-toast'
 
 export function useDetectImage() {
@@ -24,8 +25,10 @@ export function useDetectImage() {
       queryClient.invalidateQueries({ queryKey: ['detection-history'] })
       toast.success(`Detected: ${data.object_name} (${Math.round(data.confidence_score * 100)}% confidence)`)
     },
-    onError: () => {
-      toast.error('Detection failed. Please try again.')
+    onError: (err: any) => {
+      if (!err?._toastShown) {
+        toast.error(extractErrorMessage(err, 'Detection failed. Please try again.'))
+      }
     },
     onSettled: () => setIsDetecting(false),
   })

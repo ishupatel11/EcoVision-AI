@@ -148,8 +148,10 @@ api.interceptors.response.use(
     }
 
     const message = extractErrorMessage(error)
-    toast.error(message)
-    ;(error as any)._toastShown = true
+    if (!(originalRequest as any)?.skipErrorToast) {
+      toast.error(message)
+      ;(error as any)._toastShown = true
+    }
 
     return Promise.reject(error)
   }

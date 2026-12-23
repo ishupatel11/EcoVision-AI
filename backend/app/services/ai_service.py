@@ -161,7 +161,7 @@ class AIService:
         elif self._is_valid_key(gemini_key):
             self.api_key = gemini_key
             self.base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
-            self.model = getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
+            self.model = getattr(settings, "GEMINI_MODEL", "gemini-3.1-flash-lite-preview")
             self.provider = "gemini"
         else:
             self.api_key = ""
@@ -198,15 +198,22 @@ class AIService:
             headers["X-Title"] = "EcoVision AI Assistant"
         return headers
 
-    async def _post_chat_completions(self, payload: Dict[str, Any], allow_fallback: bool = True) -> httpx.Response:
+    async def _post_chat_completions(self, payload: Dict[str, Any], allow_fallback: bool = True) -> tuple[httpx.Response, str]:
+        requested_model = str(payload.get("model") or self.model)
         response = await self.client.post(
             f"{self.base_url}/chat/completions",
             headers=self._get_headers(),
             json=payload,
         )
-        if allow_fallback and self.provider == "gemini" and response.status_code in (404, 503):
-            for alt_model in ("gemini-3.5-flash-lite", "gemini-3.5-flash"):
-                if alt_model == payload.get("model"):
+        if allow_fallback and self.provider == "gemini" and response.status_code in (404, 429, 503):
+            for alt_model in (
+                "gemini-3.1-flash-lite-preview",
+                "gemini-3-flash-preview",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash-lite",
+                "gemini-flash-lite-latest",
+            ):
+                if alt_model == requested_model:
                     continue
                 retry_payload = {**payload, "model": alt_model}
                 retry_resp = await self.client.post(
@@ -215,8 +222,9 @@ class AIService:
                     json=retry_payload,
                 )
                 if retry_resp.status_code == 200:
-                    return retry_resp
-        return response
+                    return retry_resp, alt_model
+                response = retry_resp
+        return response, requested_model
 
     def get_status(self) -> Dict[str, Any]:
         yolo_loaded = yolo_service._model is not None
@@ -796,7 +804,7 @@ class AIService:
             }
 
             try:
-                response = await self._post_chat_completions(payload)
+                response, used_model = await self._post_chat_completions(payload)
                 if response.status_code == 200:
                     data = response.json()
                     choices = data.get("choices", [])
@@ -806,7 +814,7 @@ class AIService:
                             return {
                                 "success": True,
                                 "response": ai_text,
-                                "model_used": self.model,
+                                "model_used": used_model,
                                 "badge": "Gemini Live + DB" if self.provider == "gemini" else "OpenRouter Live + DB",
                             }
                 logger.warning(f"OpenRouter API returned status {response.status_code}: {response.text}")
@@ -847,7 +855,7 @@ class AIService:
             }
 
             try:
-                response = await self._post_chat_completions(payload, allow_fallback=allow_fallback)
+                response, used_model = await self._post_chat_completions(payload, allow_fallback=allow_fallback)
                 if response.status_code == 200:
                     data = response.json()
                     choices = data.get("choices", [])
@@ -874,13 +882,14 @@ class AIService:
                             return {
                                 "success": True,
                                 "detection": parsed_json,
-                                "model_used": self.model,
+                                "model_used": used_model,
                             }
                 last_status = response.status_code
                 logger.warning(f"{self.provider} analyze_waste_image returned status {last_status}")
                 if settings.LIGHTWEIGHT_AI_MODE and yolo_service._model is None:
                     return {
                         "success": False,
+                        "status_code": last_status,
                         "error": "AI rate limit reached briefly; please wait a few seconds and retry." if last_status == 429 else f"Vision API returned status {last_status}",
                     }
             except Exception as e:

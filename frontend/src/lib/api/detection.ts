@@ -21,7 +21,8 @@ export const detectionApi = {
 
     const { data } = await api.post<Detection>('/detect/image', formData, {
       timeout: 60000,
-    })
+      skipErrorToast: true,
+    } as any)
     return data
   },
 
@@ -40,7 +41,8 @@ export const detectionApi = {
     formData.append('frame_id', String(frameId))
     const { data } = await api.post('/detect/video-frame', formData, {
       timeout: 15000,
-    })
+      skipErrorToast: true,
+    } as any)
     return data
   },
 

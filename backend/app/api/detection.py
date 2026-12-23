@@ -198,7 +198,8 @@ async def detect_image(
     else:
         if settings.LIGHTWEIGHT_AI_MODE and yolo_service._model is None:
             err_detail = ai_vision_res.get("error") or "Vision API is not configured or unavailable in lightweight mode."
-            raise HTTPException(status_code=503, detail=err_detail)
+            err_status = 429 if ai_vision_res.get("status_code") == 429 else 503
+            raise HTTPException(status_code=err_status, detail=err_detail)
         try:
             detection_result = yolo_service.detect_image(image_bytes)
         except Exception as e:
@@ -424,8 +425,12 @@ async def detect_video_frame(
         vision_res = await ai_service.analyze_waste_image(content, allow_fallback=False)
         d = vision_res.get("detection") if vision_res.get("success") else None
         detections = []
-        reason = "no_object_in_frame"
-        message = "No waste item detected in frame."
+        reason = "rate_limited" if vision_res.get("status_code") == 429 else "no_object_in_frame"
+        message = (
+            "Cloud AI quota busy — click 'Take Photo & Classify' to scan."
+            if vision_res.get("status_code") == 429
+            else "No waste item detected in frame."
+        )
         if d and d.get("detected") and d.get("waste_category") not in (None, "none", "unknown"):
             cat = d["waste_category"]
             meta = WASTE_CATEGORIES.get(cat, WASTE_CATEGORIES["unknown"])
